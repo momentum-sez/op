@@ -311,9 +311,9 @@ host supplies the pack at compile time. Three boundaries:
    pack's `applies_to` set is a superset; backward compatibility
    (older pack, newer program) is rejected.
 
-Pack discovery, signature verification, and pinning are host concerns,
-not Op-language concerns. Op specifies only the reference shape and
-the type-checker contract.
+Pack discovery, signature verification, trust policy, and pinning are
+host concerns, not Op-language concerns. Op specifies only the reference
+shape and the type-checker contract.
 
 ## 7. Effect-row interaction
 
