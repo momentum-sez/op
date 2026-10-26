@@ -646,15 +646,20 @@ fn walk_expr_effects_into(expr: &OpExpr, out: &mut Vec<WalkedCall>) {
     }
 }
 
-/// Canonical primitive effect table.
+/// Canonical primitive effect table — the single source of truth for the
+/// default effect row of every canonical primitive.
 ///
-/// Mirrors the shapes op-stdlib carries in `CANONICAL_PRIMITIVES`. op-core
-/// cannot depend on op-stdlib (stdlib depends on core), so the shape table
-/// is inlined here. A primitive name not present returns an empty effect
-/// row for aggregation only. Safety checking rejects unknown expression
-/// calls explicitly; embedders must not rely on host rejection as an effect
-/// proof.
-pub(crate) fn canonical_effects_for(name: &str) -> Vec<Effect> {
+/// op-core cannot depend on op-stdlib (stdlib depends on core), so the shape
+/// table lives here and op-stdlib's `CANONICAL_PRIMITIVES` derives its effect
+/// rows from this function (see `op_stdlib::default_effects`). A primitive name
+/// not present returns an empty effect row **for aggregation only**; this is not
+/// a silent admission. Safety checking rejects unknown step/expression calls
+/// explicitly (`EffectSafetyError::UnknownPrimitive`), so an unknown primitive
+/// never passes the gate with an empty row — embedders must not rely on host
+/// rejection as an effect proof. The
+/// `op_stdlib::stdlib_effects_match_op_core` parity test pins op-stdlib's
+/// corpus to this table across the full primitive set.
+pub fn canonical_effects_for(name: &str) -> Vec<Effect> {
     match name {
         // Entity
         "create.entity" => vec![Effect::SovereignWrite],
@@ -730,20 +735,38 @@ pub(crate) fn canonical_primitive_known(name: &str) -> bool {
     )
 }
 
-/// Whether the canonical primitive is deferred-subject class (entity
-/// creation). Mirrors `op_stdlib::is_deferred_subject`.
-pub(crate) fn canonical_is_deferred_subject(name: &str) -> bool {
+/// The single canonical predicate for the deferred-subject (entity-creation)
+/// sanctions exception. This is the ONE source of truth consulted by both the
+/// expression-level walker ([`walk_expr_effects_into`], `canonical_effects_for`
+/// synthesis) and the statement-level [`SafetyCtx::check_step`] path, so the
+/// unscreened-write exception is exactly the same primitive set at every
+/// precedence. Mirrors `op_stdlib::is_deferred_subject` (which resolves through
+/// the `CANONICAL_PRIMITIVES` table); the spec lists `create.entity` as the
+/// only canonical deferred-subject primitive.
+///
+/// Soundness note: a *broader* match here than at the other level would let a
+/// primitive be treated as entity-create at one precedence but not the other,
+/// so a deferred (unscreened) subject could slip the sanctions/subject
+/// discipline at the level with the looser predicate. Both levels MUST consult
+/// this function. The `levels_agree_on_deferred_subject_set` test pins the
+/// agreement across the full canonical primitive set.
+///
+/// This is also the single source of truth for op-stdlib's `deferred_subject`
+/// column: `op_stdlib::is_deferred_subject` resolves through this function, and
+/// the `op_stdlib::stdlib_deferred_subject_matches_op_core` parity test binds
+/// the two so the sanctions-domination exemption set cannot drift across the
+/// crate boundary. The exemption set MUST stay exactly `{create.entity}`.
+pub fn canonical_is_deferred_subject(name: &str) -> bool {
     matches!(name, "create.entity")
 }
 
-/// Identify the deferred-subject entity-creation primitive family.
-/// The spec lists `create.entity` as the canonical case.
+/// Statement-level adapter over [`canonical_is_deferred_subject`]. Identifies
+/// whether a step body invokes the deferred-subject entity-creation primitive.
+/// Delegates to the single canonical predicate so the statement-level exception
+/// set is byte-for-byte the expression-level set (no prefix widening).
 fn is_entity_create_primitive(body: &StepBody) -> bool {
     match body {
-        StepBody::Primitive(p, _) => {
-            let n = &p.0;
-            n == "create.entity" || n.starts_with("entity.create")
-        }
+        StepBody::Primitive(p, _) => canonical_is_deferred_subject(&p.0),
         StepBody::Block(_) => false,
     }
 }
@@ -1104,6 +1127,71 @@ mod tests {
             vec![],
         ))]);
         assert!(check_effect_safety(&prog).is_ok());
+    }
+
+    /// The expression-level deferred-subject predicate
+    /// (`canonical_is_deferred_subject`) and the statement-level predicate
+    /// (`is_entity_create_primitive`) MUST agree on the full canonical
+    /// primitive set. A disagreement is the
+    /// `deferred-subject-wildcard-mismatch` soundness hazard: a primitive
+    /// treated as entity-create (unscreened-write exempt) at one precedence but
+    /// not the other lets an unscreened subject slip the sanctions discipline
+    /// at the looser level. This test fails the moment either predicate widens
+    /// (e.g. a re-introduced `entity.create*` prefix match) without the other.
+    #[test]
+    fn levels_agree_on_deferred_subject_set() {
+        // Every canonical primitive, plus adversarial near-misses that a prefix
+        // match would have wrongly admitted.
+        let names = [
+            "create.entity",
+            "update.entity_status",
+            "ownership.issue_shares",
+            "ownership.transfer",
+            "update.cap_table",
+            "membership.admit",
+            "create.treasury",
+            "create.bank_account",
+            "fiscal.open_account",
+            "fiscal.transfer",
+            "identity.verify",
+            "consent.board_resolution",
+            "consent.member_resolution",
+            "consent.shareholder_vote",
+            "screening.sanctions",
+            "sanctions.check",
+            "trade.invoice_create",
+            "trade.lc_issue",
+            "document.board_minutes",
+            "document.shareholder_minutes",
+            "document.commercial_invoice",
+            "filing.registry_amendment",
+            "attestation.append",
+            "attestation.emit",
+            // Adversarial near-misses: a `starts_with("entity.create")` match
+            // would have admitted these as deferred-subject at the step level.
+            "entity.create",
+            "entity.create_shell",
+            "entity.create.bypass",
+        ];
+        for name in names {
+            let expr_level = canonical_is_deferred_subject(name);
+            let stmt_level = is_entity_create_primitive(&StepBody::Primitive(
+                Primitive(name.to_string()),
+                vec![],
+            ));
+            assert_eq!(
+                expr_level, stmt_level,
+                "deferred-subject predicate disagreement for '{name}': \
+                 expr-level={expr_level} stmt-level={stmt_level}"
+            );
+        }
+        // The exception set is exactly {create.entity}.
+        assert!(canonical_is_deferred_subject("create.entity"));
+        assert!(!canonical_is_deferred_subject("entity.create"));
+        assert!(!is_entity_create_primitive(&StepBody::Primitive(
+            Primitive("entity.create_shell".to_string()),
+            vec![]
+        )));
     }
 
     #[test]

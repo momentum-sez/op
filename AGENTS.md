@@ -197,41 +197,54 @@ Keep `AGENTS.md` and `CLAUDE.md` aligned in requirements, paths, commands, and e
 Read closer instruction files before editing a subtree. Local guidance cannot weaken the rules above.
 Use the checked-out commit as the implementation baseline. A newer clone or proposal does not establish behavior here.
 
-`SUPREMUM-DISCIPLINE.md` applies the quality requirements within authorized scope.
+`SUPREMUM-DISCIPLINE.md` applies the quality requirements to architectural and research choices within authorized scope.
 `SUPREMUM.md` retains the design and research obligations. Verify its implementation claims against current source before using them.
 A design target, an example, and a checked theorem establish different facts.
 
-## Source routes
+Keep changes within assigned files and repositories. Update affected references within that scope and report downstream work to its owner.
+Local verification does not authorize deployment, signing, sending, commits, or publication. Existing user authorization retains its stated scope.
+Repository contributions use Apache-2.0. Preserve dependency license notices.
+
+## Purpose and source routes
+
+Op is a typed effectful workflow language. It provides syntax, types, effects, gas analysis, deterministic lowering, host interfaces, and a primitive corpus.
 
 - `Cargo.toml` records workspace membership and dependencies.
-- `crates/op-core/src/` owns the AST, contracts, type checker, effects, gas, parser, and `OpHost` interface.
-- `crates/op-compiler/src/` owns YAML lowering and hashing.
+- `crates/op-core/src/` owns the AST, contracts, type checker, effects, gas, and parser.
+- `crates/op-core/src/host.rs` owns the `OpHost` interface.
+- `crates/op-compiler/src/lower.rs` owns YAML lowering. `crates/op-compiler/src/hash.rs` owns hashing.
 - `crates/op-stdlib/src/canonical.rs` owns the primitive corpus and its signatures.
 - `crates/op-lex-compiler/src/` owns admissibility, Lex compilation, and the expression interpreter in `interp.rs`.
 - `docs/language-spec.md` records the language specification. Compare each implementation claim with its source and tests.
-- `docs/proposal-lex-rule-contract-and-pack-binding.md` is a frontier proposal. Its proposed `Contract::LexRule` is absent from this branch's `Contract` enum.
-- `formal/README.md`, `formal/coq/README.md`, and `formal/coq/Op/README.md` route the distinct formal developments and their open obligations.
+- `docs/proposal-lex-rule-contract-and-pack-binding.md` records the rule-contract design. `crates/op-core/src/ast.rs` defines `Contract::LexRule`.
+- `crates/op-core/src/types.rs` checks the declared Lex-rule discharge requirements. Pack completeness remains a separate obligation.
+- `formal/README.md`, `formal/coq/README.md`, `formal/coq/Op/README.md`, and `formal/lean/` route the formal developments and their open obligations.
 - `crates/op-core/examples/hello-op.rs` is the introductory executable example.
 
 ## Implementation and proof boundaries
 
+Name the affected typing, effect, linearity, compensation, gas, host, or compiler invariant before changing it.
+Inspect implementations and affected tests. Preserve sanctions-dominance rules and the documented deferred-subject creation case.
+Distinguish static gas bounds from runtime charging. Confirm actual evaluator integration before claiming enforcement during execution.
+
 The public `op-core` modules do not include a general evaluator.
 `op-lex-compiler/src/interp.rs` evaluates the supported compiled-expression subset under an `OpHost` implementation.
-It does not establish complete suspension, compensation replay, linear-resource moves, or cross-step execution.
+It does not establish complete suspension, compensation replay, linear-resource moves, cross-step execution, or runtime extensional gas charging.
 Inspect the relevant host, compiler, checker, and tests before claiming a complete runtime behavior.
 
+For Lex-to-Op work, inspect the checked compiler domain, admission contract, and proof scope.
 Keep executable behavior, specified behavior, formal scaffolds, checked results, and open obligations distinct.
-Read each proof's hypotheses and parameters. A local proof over a fragment does not prove the full language.
-Preserve the stated type-soundness, concrete-payload, bytecode, and multi-party obligations until checked proofs close them.
+Read each proof's hypotheses and parameters. Toy-fragment soundness and adequacy skeletons do not prove the full Op AST.
+Preserve closed lemmas and the type-soundness, concrete-payload, bytecode, joint-discharge, and multi-party obligations until checked proofs close them.
 Do not claim production host integration from an interface or an example.
 
 Keep the AST, type, effect, and host-trait compatibility boundaries explicit.
-Breaking a relied-upon public boundary requires an authorized versioned change, including the repository's major-version requirement.
-Production host implementations remain outside this language repository.
+Breaking a relied-upon public boundary requires an authorized major-version change coordinated with the maintainer.
+Production host implementations remain in the embedder's repository. Keep this language surface independent of proprietary backend code.
 
 ## Verification
 
-Run the narrowest relevant check first. Expand verification when shared behavior or a published claim changes.
+Run the narrowest relevant check first from the repository root. Expand verification when shared contracts, compiler behavior, or a published claim changes.
 
 ```bash
 cargo check --workspace --all-targets
@@ -243,12 +256,14 @@ cargo run --example hello-op -p op-core
 
 For formal changes, read `formal/coq/_CoqProject` and use the corresponding build instructions and proof dependencies.
 The CI entry checks compile `OpCore.v` and `CompilationSoundness.v` from `formal/coq/`.
-Do not report a whole formal development as checked from those two commands alone.
+Check the relevant proof assumptions in addition to compilation. Those two commands do not check the whole formal development.
+End-to-end compilation and adversarial semantic tests verify different properties. Use each where the change needs it.
 For instruction-only changes, review the diff, check local paths, and run `.github/workflows/forbidden-strings.yml`'s reference scan.
 
 ## Public sources
 
-Keep these instructions self-contained. Do not add private source paths or machine-local dependencies.
+Keep these instructions self-contained and usable from an external clone. Cite public sources and local paths.
+Do not add private source paths, private repository identities, or machine-local dependencies.
 Public companion references are limited to `github.com/momentum-sez/lex`, `github.com/momentum-sez/op`,
 `github.com/momentum-sez/gstore`, and `github.com/momentum-sez/stack`.
 Keep operational records outside mathematical manuscripts and reader archives.
