@@ -28,11 +28,9 @@ the verifier needs the program bytes, inputs, pack digest, and oracle log
 (external reads, callback payloads, and deadline events). Replay without the
 oracle log is undefined.
 
-This file is part of the repository operating architecture with
-`SUPREMUM-DISCIPLINE.md`, `AGENTS.md`, and `CLAUDE.md`. If the specified
-calculus, executable status, mechanization status, repository layout, or
-public-reference boundary changes, update those paired surfaces in the same
-change.
+This is a design and research record. `AGENTS.md` and `CLAUDE.md` govern repository work.
+Verify implementation and mechanization status against the checked-out source and proof dependencies.
+Preserve the design obligations when repairing a stale claim. `SUPREMUM-DISCIPLINE.md` governs quality within the authorized scope.
 
 Lex, the rule language for jurisdictional compliance, compiles into Op: a
 Lex predicate becomes an Op boolean expression, a Lex defeasible rule
