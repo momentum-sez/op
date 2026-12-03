@@ -14,7 +14,7 @@ rust-version = "1.93"
 license = "Apache-2.0"
 
 [workspace.dependencies]
-mez-canonical = { git = "https://github.com/momentum-sez/lex.git", rev = "fd937e53b0cda83c57715dc2cf7bb273c46b3f57" }
+mez-canonical = { git = "https://github.com/momentum-sez/lex.git", rev = "f526feb987d248494029934d60731c7da5016710" }
 
 # Serialization
 serde = { version = "1", features = ["derive"] }
